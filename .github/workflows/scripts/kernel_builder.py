@@ -192,7 +192,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         self._chdir(self.work_dir)
         formatted_branch = self.config.formatted_branch
 
-        self._run_cmd(f"$REPO init --depth=1 --u https://android.googlesource.com/kernel/manifest "
+        self._run_cmd(f"$REPO init --depth=1 -u https://android.googlesource.com/kernel/manifest "
                      f"-b common-{formatted_branch} --repo-rev=v2.16", check=False)
 
         remote = subprocess.run(f"git ls-remote https://android.googlesource.com/kernel/common {formatted_branch}",
@@ -349,6 +349,21 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         elif fb in ["android12-5.10", "android13-5.10", "android13-5.15"] and "if (!vma_pages(vma))" not in content:
             if "goto show_pad;" in content:
                 content = content.replace("goto show_pad;", "return 0;")
+                with open(task_mmu, "w") as f:
+                    f.write(content)
+
+        # Fix VMA_PAD_START/VMA_PAD_END not available in 5.10
+        if "VMA_PAD_START" in content and "#ifndef VMA_PAD_START" not in content:
+            insert_after = '#include "internal.h"\n'
+            if insert_after in content:
+                content = content.replace(insert_after,
+                    insert_after +
+                    '\n#ifndef VMA_PAD_START\n'
+                    '#define VMA_PAD_START(vma) ((vma)->vm_start)\n'
+                    '#endif\n'
+                    '#ifndef VMA_PAD_END\n'
+                    '#define VMA_PAD_END(vma) ((vma)->vm_end)\n'
+                    '#endif\n', 1)
                 with open(task_mmu, "w") as f:
                     f.write(content)
 
