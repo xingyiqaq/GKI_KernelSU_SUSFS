@@ -381,14 +381,11 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         if fb == "android14-6.1" and "struct dentry *dentry" in content:
             fb_fixed = False
 
-            # Suppress unused-label: wrap bypass with clang diagnostic pragma
+            # Suppress unused-label: use __attribute__((unused)) on the label
+            # Supported by Clang/GCC for labels since Clang 3.3
             bypass_orig = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
-            bypass_fixed = '\t#pragma clang diagnostic push\n' + \
-                           '\t#pragma clang diagnostic ignored "-Wunused-label"\n' + \
-                           '\tbypass:\n' + \
-                           '\t#pragma clang diagnostic pop\n' + \
-                           '\t\t/*\n\t\t * Print the dentry name'
-            if bypass_orig in content and '#pragma clang diagnostic ignored "-Wunused-label"' not in content:
+            bypass_fixed = '\t__attribute__((unused)) bypass:\n\t\t/*\n\t\t * Print the dentry name'
+            if bypass_orig in content and '__attribute__((unused)) bypass:' not in content:
                 content = content.replace(bypass_orig, bypass_fixed, 1)
                 fb_fixed = True
 
@@ -407,7 +404,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             if fb_fixed:
                 with open(task_mmu, "w") as f:
                     f.write(content)
-                logger.info("  [6.1 fix] Applied unused variable/label suppression")
+                logger.info("  [6.1 fix] Applied __attribute__((unused)) for dentry/bypass")
 
     def _fix_base_c_header(self):
         base_c = self.work_dir / "common/fs/proc/base.c"
