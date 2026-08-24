@@ -313,14 +313,15 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             return
         logger.info("=== 应用 ZRAM (LZ4KD) 补丁 ===")
         self._chdir(self.work_dir / "common")
-        for src in [
-            (self.sukisu_patch_dir / "other/zram/lz4k/include/linux", "include/linux/"),
-            (self.sukisu_patch_dir / "other/zram/lz4k/lib", "lib/"),
-            (self.sukisu_patch_dir / "other/zram/lz4k/crypto", "crypto/"),
-            (self.sukisu_patch_dir / "other/zram/lz4k_oplus", "lib/"),
+        for dst, src_dir in [
+            ("include/linux", self.sukisu_patch_dir / "other/zram/lz4k/include/linux"),
+            ("lib",           self.sukisu_patch_dir / "other/zram/lz4k/lib"),
+            ("crypto",        self.sukisu_patch_dir / "other/zram/lz4k/crypto"),
+            ("lib/lz4k_oplus", self.sukisu_patch_dir / "other/zram/lz4k_oplus"),
         ]:
-            if src[0].exists():
-                self._run_cmd(f"cp -rn {src[0]}/* {src[1]}", check=False)
+            if src_dir.exists():
+                self._run_cmd(f"mkdir -p {dst}", check=False)
+                self._run_cmd(f"cp -rn {src_dir}/* {dst}/", check=False)
         zram_patch_dir = self.sukisu_patch_dir / f"other/zram/zram_patch/{self.config.kernel_version}"
         for patch in ["lz4kd.patch", "lz4k_oplus.patch"]:
             p = zram_patch_dir / patch
