@@ -375,32 +375,39 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
                 f.write(content)
 
         # Fix 69_hide_stuff.patch unused variable/label warnings on 6.1
-        # The patch introduces 'dentry' variable and 'bypass:' label that may
-        # go unused when strstr matches nothing, causing -Werror failures.
-        if fb == "android14-6.1" and "struct dentry *dentry;" in content:
-            # Suppress unused-variable for dentry
-            if '(void)dentry;' not in content:
-                # Insert (void)dentry; after the bypass label usage area
-                marker = '		bypass:\n'
-                if marker in content:
-                    content = content.replace(marker, '\n\t\t(void)dentry;\n' + marker, 1)
-                    with open(task_mmu, "w") as f:
-                        f.write(content)
-            # Mark bypass label as maybe_unused via a pragma around it
-            if '#pragma clang diagnostic ignored "-Wunused-label"' not in content:
-                label_marker = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
-                if label_marker in content:
-                    content = content.replace(
-                        label_marker,
-                        '#pragma clang diagnostic push\n'
-                        '#pragma clang diagnostic ignored "-Wunused-label"\n'
-                        '\tbypass:\n'
-                        '#pragma clang diagnostic pop\n'
-                        '\t\t/*\n\t\t * Print the dentry name',
-                        1
-                    )
-                    with open(task_mmu, "w") as f:
-                        f.write(content)
+        # The patch introduces 'dentry' variable and 'bypass:' label that go
+        # unused when strstr matches nothing, causing -Werror failures.
+        # This must run AFTER the = NULL fix above, and is unconditional for 6.1.
+        if fb == "android14-6.1" and "struct dentry *dentry" in content:
+            fb_fixed = False
+
+            # Suppress unused-label: wrap bypass with clang diagnostic pragma
+            bypass_orig = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
+            bypass_fixed = '\t#pragma clang diagnostic push\n' + \
+                           '\t#pragma clang diagnostic ignored "-Wunused-label"\n' + \
+                           '\tbypass:\n' + \
+                           '\t#pragma clang diagnostic pop\n' + \
+                           '\t\t/*\n\t\t * Print the dentry name'
+            if bypass_orig in content and '#pragma clang diagnostic ignored "-Wunused-label"' not in content:
+                content = content.replace(bypass_orig, bypass_fixed, 1)
+                fb_fixed = True
+
+            # Suppress unused-variable: insert (void)dentry; right after declaration
+            for orig, fixed in [
+                ('\tstruct dentry *dentry = NULL;', '\tstruct dentry *dentry = NULL;\n\t(void)dentry;'),
+                ('\t	struct dentry *dentry = NULL;', '\t	struct dentry *dentry = NULL;\n\t\t(void)dentry;'),
+                ('\tstruct dentry *dentry;', '\tstruct dentry *dentry;\n\t(void)dentry;'),
+                ('\t	struct dentry *dentry;', '\t	struct dentry *dentry;\n\t\t(void)dentry;'),
+            ]:
+                if orig in content and '(void)dentry;' not in content:
+                    content = content.replace(orig, fixed, 1)
+                    fb_fixed = True
+                    break
+
+            if fb_fixed:
+                with open(task_mmu, "w") as f:
+                    f.write(content)
+                logger.info("  [6.1 fix] Applied unused variable/label suppression")
 
     def _fix_base_c_header(self):
         base_c = self.work_dir / "common/fs/proc/base.c"
