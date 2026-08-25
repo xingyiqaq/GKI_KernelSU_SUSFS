@@ -263,6 +263,14 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         # Hardcode the version to match the v4.1.3-83-release expectation.
         kbuild = self.work_dir / "KernelSU" / "kernel" / "Kbuild"
         logger.info(f"  [KSU version] Looking for Kbuild at: {kbuild}")
+        logger.info(f"  [KSU version] KernelSU dir exists: {(self.work_dir / 'KernelSU').exists()}")
+        if (self.work_dir / "KernelSU").exists():
+            for f in (self.work_dir / "KernelSU").iterdir():
+                logger.info(f"  [KSU version]   {f.name} {'(dir)' if f.is_dir() else '(file)'}")
+            if (self.work_dir / "KernelSU" / "kernel").exists():
+                for f in (self.work_dir / "KernelSU" / "kernel").iterdir():
+                    if f.name.startswith("K") or f.name.startswith("k"):
+                        logger.info(f"  [KSU version]     kernel/{f.name}")
         if not kbuild.exists():
             # Search for Kbuild in any KernelSU directory under work_dir
             for kb in self.work_dir.rglob("*"):
