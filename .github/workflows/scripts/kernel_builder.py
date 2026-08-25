@@ -258,6 +258,23 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
                 self._run_cmd(f"git checkout {self.config.kernelsu_commit}", check=False)
                 self._chdir(self.work_dir)
 
+        # Force KSU_VERSION=40796 for manager compatibility
+        # The default formula uses main branch commit count which keeps growing.
+        # Hardcode the version to match the v4.1.3-83-release expectation.
+        kbuild = self.work_dir / "KernelSU" / "kernel" / "Kbuild"
+        if kbuild.exists():
+            content = kbuild.read_text()
+            # Replace KSU_VERSION formula with hardcoded 40796
+            new_content = re.sub(
+                r'KSU_VERSION\s*:=\s*\$\(if.*?\)',
+                'KSU_VERSION     := 40796',
+                content,
+                count=1
+            )
+            if new_content != content:
+                kbuild.write_text(new_content)
+                logger.info("  [KSU version] Forced KSU_VERSION=40796 for manager compatibility")
+
     def add_bbg(self):
         if not self.config.use_bbg:
             return
