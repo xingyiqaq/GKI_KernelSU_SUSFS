@@ -248,39 +248,21 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
     def add_kernelsu(self):
         logger.info("=== 添加 KernelSU ===")
         self._chdir(self.work_dir)
-        setup_url = (f"https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/{self.config.kernelsu_commit}/kernel/setup.sh"
-                    if self.config.kernelsu_commit else KSU_REPO_CONFIG["setup_script"])
-        self._run_cmd(f"curl -LSs {setup_url} | bash -s builtin", check=False)
+        # Use v4.1.3 tag (0ca744a) as checkout target so kernel/Kbuild exists.
+        # The 'builtin' branch lacks Kbuild, making version forcing impossible.
+        KSU_CHECKOUT = "0ca744a888"
         if self.config.kernelsu_commit:
-            ksu_dir = self.work_dir / "KernelSU"
-            if ksu_dir.exists():
-                self._chdir(ksu_dir)
-                self._run_cmd(f"git checkout {self.config.kernelsu_commit}", check=False)
-                self._chdir(self.work_dir)
-
-        # Force KSU_VERSION=40796 for manager compatibility
-        # The default formula uses main branch commit count which keeps growing.
-        # Hardcode the version to match the v4.1.3-83-release expectation.
+            KSU_CHECKOUT = self.config.kernelsu_commit
+            setup_url = f"https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/{KSU_CHECKOUT}/kernel/setup.sh"
+        else:
+            setup_url = KSU_REPO_CONFIG["setup_script"]
+        # Pass the commit hash as bash arg so setup.sh checks out the tag with Kbuild
+        self._run_cmd(f"curl -LSs {setup_url} | bash -s {KSU_CHECKOUT}", check=False)
+        # Verify and apply KSU_VERSION=40796 fix
         kbuild = self.work_dir / "KernelSU" / "kernel" / "Kbuild"
-        logger.info(f"  [KSU version] Looking for Kbuild at: {kbuild}")
-        logger.info(f"  [KSU version] KernelSU dir exists: {(self.work_dir / 'KernelSU').exists()}")
-        if (self.work_dir / "KernelSU").exists():
-            for f in (self.work_dir / "KernelSU").iterdir():
-                logger.info(f"  [KSU version]   {f.name} {'(dir)' if f.is_dir() else '(file)'}")
-            if (self.work_dir / "KernelSU" / "kernel").exists():
-                for f in (self.work_dir / "KernelSU" / "kernel").iterdir():
-                    if f.name.startswith("K") or f.name.startswith("k"):
-                        logger.info(f"  [KSU version]     kernel/{f.name}")
-        if not kbuild.exists():
-            # Search for Kbuild in any KernelSU directory under work_dir
-            for kb in self.work_dir.rglob("*"):
-                if kb.name == "Kbuild" and kb.parent.name == "kernel" and kb.parent.parent.name == "KernelSU":
-                    kbuild = kb
-                    break
-        logger.info(f"  [KSU version] Final Kbuild path: {kbuild} exists={kbuild.exists()}")
+        logger.info(f"  [KSU version] Kbuild path: {kbuild} exists={kbuild.exists()}")
         if kbuild.exists():
             content = kbuild.read_text()
-            # Replace entire KSU_VERSION line with hardcoded 40796
             new_content = re.sub(
                 r'^KSU_VERSION\s*:=(.*)$',
                 'KSU_VERSION     := 40796',
@@ -290,7 +272,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             )
             if new_content != content:
                 kbuild.write_text(new_content)
-                logger.info(f"  [KSU version] Forced KSU_VERSION=40796 (path: {kbuild})")
+                logger.info("  [KSU version] Forced KSU_VERSION=40796")
 
     def add_bbg(self):
         if not self.config.use_bbg:
