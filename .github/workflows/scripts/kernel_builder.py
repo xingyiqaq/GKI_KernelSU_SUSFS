@@ -262,6 +262,14 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         # The default formula uses main branch commit count which keeps growing.
         # Hardcode the version to match the v4.1.3-83-release expectation.
         kbuild = self.work_dir / "KernelSU" / "kernel" / "Kbuild"
+        logger.info(f"  [KSU version] Looking for Kbuild at: {kbuild}")
+        if not kbuild.exists():
+            # Search for Kbuild in any KernelSU directory under work_dir
+            for kb in self.work_dir.rglob("*"):
+                if kb.name == "Kbuild" and kb.parent.name == "kernel" and kb.parent.parent.name == "KernelSU":
+                    kbuild = kb
+                    break
+        logger.info(f"  [KSU version] Final Kbuild path: {kbuild} exists={kbuild.exists()}")
         if kbuild.exists():
             content = kbuild.read_text()
             # Replace entire KSU_VERSION line with hardcoded 40796
@@ -274,7 +282,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             )
             if new_content != content:
                 kbuild.write_text(new_content)
-                logger.info("  [KSU version] Forced KSU_VERSION=40796 for manager compatibility")
+                logger.info(f"  [KSU version] Forced KSU_VERSION=40796 (path: {kbuild})")
 
     def add_bbg(self):
         if not self.config.use_bbg:
