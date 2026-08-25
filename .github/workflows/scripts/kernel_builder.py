@@ -399,11 +399,12 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
 
             # Suppress unused-label: use GCC diagnostic pragma (works in Clang too)
             # __attribute__((unused)) does NOT work on labels in Clang.
+            # IMPORTANT: #pragma must be at column 0 (no leading tabs/spaces).
             bypass_orig = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
-            bypass_fixed = '\t#pragma GCC diagnostic push\n' + \
-                           '\t#pragma GCC diagnostic ignored "-Wunused-label"\n' + \
+            bypass_fixed = '#pragma GCC diagnostic push\n' + \
+                           '#pragma GCC diagnostic ignored "-Wunused-label"\n' + \
                            '\tbypass:\n' + \
-                           '\t#pragma GCC diagnostic pop\n' + \
+                           '#pragma GCC diagnostic pop\n' + \
                            '\t\t/*\n\t\t * Print the dentry name'
             if bypass_orig in content and '#pragma GCC diagnostic ignored "-Wunused-label"' not in content:
                 content = content.replace(bypass_orig, bypass_fixed, 1)
@@ -424,7 +425,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             if fb_fixed:
                 with open(task_mmu, "w") as f:
                     f.write(content)
-                logger.info("  [6.1 fix] Applied __attribute__((unused)) for dentry/bypass")
+                logger.info("  [6.1 fix] Applied pragma push/pop for dentry/bypass")
 
     def _fix_base_c_header(self):
         base_c = self.work_dir / "common/fs/proc/base.c"
