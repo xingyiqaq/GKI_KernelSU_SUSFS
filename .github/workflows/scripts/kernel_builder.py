@@ -393,21 +393,27 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         # Fix 69_hide_stuff.patch unused variable/label warnings on 6.1
         # The patch introduces 'dentry' variable and 'bypass:' label that go
         # unused when strstr matches nothing, causing -Werror failures.
-        # This must run AFTER the = NULL fix above, and is unconditional for 6.1.
+        # #pragma cannot suppress -Wunused-label in this Clang version.
+        # Strategy: remove the 'bypass:' label line and the 'goto bypass;' jump.
+        # The code inside the bypass block still executes on normal flow.
         if fb == "android14-6.1" and "struct dentry *dentry" in content:
             fb_fixed = False
 
-            # Suppress unused-label: use GCC diagnostic pragma (works in Clang too)
-            # __attribute__((unused)) does NOT work on labels in Clang.
-            # IMPORTANT: #pragma must be at column 0 (no leading tabs/spaces).
-            bypass_orig = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
-            bypass_fixed = '#pragma GCC diagnostic push\n' + \
-                           '#pragma GCC diagnostic ignored "-Wunused-label"\n' + \
-                           '\tbypass:\n' + \
-                           '#pragma GCC diagnostic pop\n' + \
-                           '\t\t/*\n\t\t * Print the dentry name'
-            if bypass_orig in content and '#pragma GCC diagnostic ignored "-Wunused-label"' not in content:
-                content = content.replace(bypass_orig, bypass_fixed, 1)
+            # Remove 'goto bypass;' line entirely (various indentation levels)
+            for goto_line in [
+                '\t\t\t\tgoto bypass;\n',
+                '\t\t\tgoto bypass;\n',
+                '\t\tgoto bypass;\n',
+                '\tgoto bypass;\n',
+            ]:
+                if goto_line in content:
+                    content = content.replace(goto_line, '', 1)
+                    fb_fixed = True
+                    break
+
+            # Remove 'bypass:' label line - the code below still runs naturally
+            if '\tbypass:\n' in content:
+                content = content.replace('\tbypass:\n', '', 1)
                 fb_fixed = True
 
             # Suppress unused-variable: insert (void)dentry; right after declaration
@@ -425,7 +431,7 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
             if fb_fixed:
                 with open(task_mmu, "w") as f:
                     f.write(content)
-                logger.info("  [6.1 fix] Applied pragma push/pop for dentry/bypass")
+                logger.info("  [6.1 fix] Removed bypass label + goto + fixed dentry unused var")
 
     def _fix_base_c_header(self):
         base_c = self.work_dir / "common/fs/proc/base.c"
