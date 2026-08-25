@@ -264,12 +264,13 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         kbuild = self.work_dir / "KernelSU" / "kernel" / "Kbuild"
         if kbuild.exists():
             content = kbuild.read_text()
-            # Replace KSU_VERSION formula with hardcoded 40796
+            # Replace entire KSU_VERSION line with hardcoded 40796
             new_content = re.sub(
-                r'KSU_VERSION\s*:=\s*\$\(if.*?\)',
+                r'^KSU_VERSION\s*:=(.*)$',
                 'KSU_VERSION     := 40796',
                 content,
-                count=1
+                count=1,
+                flags=re.MULTILINE
             )
             if new_content != content:
                 kbuild.write_text(new_content)
