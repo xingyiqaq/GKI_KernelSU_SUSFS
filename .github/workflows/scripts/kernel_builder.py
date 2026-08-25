@@ -416,6 +416,16 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
                 content = content.replace('\tbypass:\n', '', 1)
                 fb_fixed = True
 
+            # After removing bypass block, show_vma_header_prefix_fake becomes unused
+            # Add __attribute__((unused)) to suppress -Wunused-function
+            if 'static void show_vma_header_prefix_fake(' in content:
+                content = content.replace(
+                    'static void show_vma_header_prefix_fake(',
+                    'static void __attribute__((unused)) show_vma_header_prefix_fake(',
+                    1
+                )
+                fb_fixed = True
+
             # Suppress unused-variable: insert (void)dentry; right after declaration
             for orig, fixed in [
                 ('\tstruct dentry *dentry = NULL;', '\tstruct dentry *dentry = NULL;\n\t(void)dentry;'),
