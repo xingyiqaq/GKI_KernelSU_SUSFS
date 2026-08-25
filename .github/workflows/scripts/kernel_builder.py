@@ -397,11 +397,15 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
         if fb == "android14-6.1" and "struct dentry *dentry" in content:
             fb_fixed = False
 
-            # Suppress unused-label: use __attribute__((unused)) on the label
-            # Supported by Clang/GCC for labels since Clang 3.3
+            # Suppress unused-label: use GCC diagnostic pragma (works in Clang too)
+            # __attribute__((unused)) does NOT work on labels in Clang.
             bypass_orig = '\tbypass:\n\t\t/*\n\t\t * Print the dentry name'
-            bypass_fixed = '\t__attribute__((unused)) bypass:\n\t\t/*\n\t\t * Print the dentry name'
-            if bypass_orig in content and '__attribute__((unused)) bypass:' not in content:
+            bypass_fixed = '\t#pragma GCC diagnostic push\n' + \
+                           '\t#pragma GCC diagnostic ignored "-Wunused-label"\n' + \
+                           '\tbypass:\n' + \
+                           '\t#pragma GCC diagnostic pop\n' + \
+                           '\t\t/*\n\t\t * Print the dentry name'
+            if bypass_orig in content and '#pragma GCC diagnostic ignored "-Wunused-label"' not in content:
                 content = content.replace(bypass_orig, bypass_fixed, 1)
                 fb_fixed = True
 
